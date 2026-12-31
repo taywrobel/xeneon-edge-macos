@@ -31,18 +31,30 @@ public enum EdgeDisplayLocator {
   public static func current(nameHint: (CGDirectDisplayID) -> String? = { _ in nil })
     -> EdgeDisplay?
   {
-    for id in activeDisplays() where isEdge(id, nameHint: nameHint) { return describe(id) }
+    // Identity must win over geometry across *all* displays: a large monitor can
+    // also list a 2560×720 (HiDPI) mode, and checking displays one by one with the
+    // mode probe as the last criterion would return it before the real Edge.
+    let ids = activeDisplays()
+    if let id = ids.first(where: { hasIdentity($0, nameHint: nameHint) }) { return describe(id) }
+    if let id = ids.first(where: { probeCache.hasNativeMode($0) }) { return describe(id) }
     return nil
   }
 
   public static func isEdge(
     _ id: CGDirectDisplayID, nameHint: (CGDirectDisplayID) -> String? = { _ in nil }
   ) -> Bool {
+    hasIdentity(id, nameHint: nameHint) || probeCache.hasNativeMode(id)
+  }
+
+  /// EDID vendor/model or the display name — evidence that names the panel itself.
+  static func hasIdentity(
+    _ id: CGDirectDisplayID, nameHint: (CGDirectDisplayID) -> String?
+  ) -> Bool {
     if CGDisplayVendorNumber(id) == vendorNumber && CGDisplayModelNumber(id) == modelNumber {
       return true
     }
     if let name = nameHint(id), name.uppercased().contains("XENEON") { return true }
-    return probeCache.hasNativeMode(id)
+    return false
   }
 
   public static func describe(_ id: CGDirectDisplayID) -> EdgeDisplay {
