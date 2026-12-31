@@ -23,7 +23,7 @@ public struct EdgeDisplay: Equatable, Sendable {
 /// Finds the Edge by identity rather than by geometry, so the kiosk, the touch
 /// mapping and the resolution advisor all agree even when macOS has put the panel
 /// into a scaled mode. Identity, in order: EDID vendor/model, the display name,
-/// and finally a mode list that offers the panel's 2560×720 timing.
+/// and finally a mode list whose native timing is the panel's 2560×720.
 public enum EdgeDisplayLocator {
   public static let vendorNumber: UInt32 = 3672
   public static let modelNumber: UInt32 = 60672
@@ -31,18 +31,28 @@ public enum EdgeDisplayLocator {
   public static func current(nameHint: (CGDirectDisplayID) -> String? = { _ in nil })
     -> EdgeDisplay?
   {
-    for id in activeDisplays() where isEdge(id, nameHint: nameHint) { return describe(id) }
+    // Identity wins over the mode probe across *all* displays, whatever their order.
+    let ids = activeDisplays()
+    if let id = ids.first(where: { hasIdentity($0, nameHint: nameHint) }) { return describe(id) }
+    if let id = ids.first(where: { probeCache.hasNativeMode($0) }) { return describe(id) }
     return nil
   }
 
   public static func isEdge(
     _ id: CGDirectDisplayID, nameHint: (CGDirectDisplayID) -> String? = { _ in nil }
   ) -> Bool {
+    hasIdentity(id, nameHint: nameHint) || probeCache.hasNativeMode(id)
+  }
+
+  /// EDID vendor/model or the display name — evidence that names the panel itself.
+  static func hasIdentity(
+    _ id: CGDirectDisplayID, nameHint: (CGDirectDisplayID) -> String?
+  ) -> Bool {
     if CGDisplayVendorNumber(id) == vendorNumber && CGDisplayModelNumber(id) == modelNumber {
       return true
     }
     if let name = nameHint(id), name.uppercased().contains("XENEON") { return true }
-    return probeCache.hasNativeMode(id)
+    return false
   }
 
   public static func describe(_ id: CGDirectDisplayID) -> EdgeDisplay {
@@ -69,9 +79,7 @@ public enum EdgeDisplayLocator {
       lock.lock()
       defer { lock.unlock() }
       if let hit = results[key] { return hit }
-      let has = CGSDisplayModes.all(for: id).contains {
-        $0.width == EdgeModeChooser.nativeWidth && $0.height == EdgeModeChooser.nativeHeight
-      }
+      let has = EdgeModeChooser.describesEdgePanel(CGSDisplayModes.all(for: id))
       results[key] = has
       return has
     }

@@ -18,6 +18,8 @@ public struct DisplayModeCandidate: Equatable, Sendable {
 
   /// kDisplayModeSafeFlag — macOS considers the mode safe to switch to.
   public var isSafe: Bool { flags & 0x2 != 0 }
+  /// kDisplayModeNativeFlag — the timing is the panel's own resolution.
+  public var isPanelNative: Bool { flags & 0x0200_0000 != 0 }
   public var label: String { "\(width) × \(height)" }
 }
 
@@ -34,6 +36,12 @@ public enum EdgeModeChooser {
       .filter { $0.width == nativeWidth && $0.height == nativeHeight && abs($0.density - 1) < 0.01 }
       .sorted { ($0.isSafe ? 0 : 1, $0.number) < ($1.isSafe ? 0 : 1, $1.number) }
       .first
+  }
+
+  /// Whether a mode list belongs to a 2560×720 panel. Large monitors also offer
+  /// 2560×720 as a scaled mode, so the size alone proves nothing.
+  public static func describesEdgePanel(_ modes: [DisplayModeCandidate]) -> Bool {
+    modes.contains { $0.width == nativeWidth && $0.height == nativeHeight && $0.isPanelNative }
   }
 
   public static func isNative(width: Int, height: Int, pixelWidth: Int) -> Bool {

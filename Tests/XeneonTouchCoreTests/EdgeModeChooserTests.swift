@@ -27,6 +27,20 @@ final class EdgeModeChooserTests: XCTestCase {
       ]))
   }
 
+  func testUltrawideOfferingScaledEdgeSizeIsNotTheEdge() {
+    // The 2560×720 flags match a real 5120×1440 monitor and a real XENEON EDGE.
+    XCTAssertFalse(
+      EdgeModeChooser.describesEdgePanel([
+        DisplayModeCandidate(number: 60, width: 2560, height: 720, density: 2, flags: 0x3),
+        DisplayModeCandidate(number: 61, width: 2560, height: 720, density: 1, flags: 0x3),
+        DisplayModeCandidate(number: 90, width: 5120, height: 1440, density: 1, flags: 0x2000007),
+      ]))
+    XCTAssertTrue(
+      EdgeModeChooser.describesEdgePanel([
+        DisplayModeCandidate(number: 15, width: 2560, height: 720, density: 1, flags: 0x2000007)
+      ]))
+  }
+
   func testIsNative() {
     XCTAssertTrue(EdgeModeChooser.isNative(width: 2560, height: 720, pixelWidth: 2560))
     XCTAssertFalse(EdgeModeChooser.isNative(width: 1280, height: 360, pixelWidth: 2560))
