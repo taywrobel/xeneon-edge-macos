@@ -23,7 +23,7 @@ public struct EdgeDisplay: Equatable, Sendable {
 /// Finds the Edge by identity rather than by geometry, so the kiosk, the touch
 /// mapping and the resolution advisor all agree even when macOS has put the panel
 /// into a scaled mode. Identity, in order: EDID vendor/model, the display name,
-/// and finally a mode list that offers the panel's 2560×720 timing.
+/// and finally a mode list whose native timing is the panel's 2560×720.
 public enum EdgeDisplayLocator {
   public static let vendorNumber: UInt32 = 3672
   public static let modelNumber: UInt32 = 60672
@@ -31,9 +31,7 @@ public enum EdgeDisplayLocator {
   public static func current(nameHint: (CGDirectDisplayID) -> String? = { _ in nil })
     -> EdgeDisplay?
   {
-    // Identity must win over geometry across *all* displays: a large monitor can
-    // also list a 2560×720 (HiDPI) mode, and checking displays one by one with the
-    // mode probe as the last criterion would return it before the real Edge.
+    // Identity wins over the mode probe across *all* displays, whatever their order.
     let ids = activeDisplays()
     if let id = ids.first(where: { hasIdentity($0, nameHint: nameHint) }) { return describe(id) }
     if let id = ids.first(where: { probeCache.hasNativeMode($0) }) { return describe(id) }
@@ -81,9 +79,7 @@ public enum EdgeDisplayLocator {
       lock.lock()
       defer { lock.unlock() }
       if let hit = results[key] { return hit }
-      let has = CGSDisplayModes.all(for: id).contains {
-        $0.width == EdgeModeChooser.nativeWidth && $0.height == EdgeModeChooser.nativeHeight
-      }
+      let has = EdgeModeChooser.describesEdgePanel(CGSDisplayModes.all(for: id))
       results[key] = has
       return has
     }

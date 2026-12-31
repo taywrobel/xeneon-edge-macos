@@ -134,5 +134,17 @@ case .run:
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 5))
   }
   print("Waiting for Xeneon Edge… Ctrl-C to stop.")
+  // Replugging the panel re-enumerates USB while macOS is still rearranging the
+  // displays, so the rect read at connect time can be missing or wrong.
+  CGDisplayRegisterReconfigurationCallback(
+    { _, flags, context in
+      guard let context, !flags.contains(.beginConfigurationFlag) else { return }
+      Unmanaged<TouchService>.fromOpaque(context).takeUnretainedValue().refreshDisplay()
+    }, Unmanaged.passUnretained(service).toOpaque())
+  // The last callback can still precede the final arrangement.
+  let displayPoll = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in
+    service.refreshDisplay()
+  }
   CFRunLoopRun()
+  displayPoll.invalidate()
 }
